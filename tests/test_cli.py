@@ -32,6 +32,25 @@ def test_happy_path_outputs_text(monkeypatch):
     assert "转写结果" in result.output
 
 
+def test_output_writes_file_and_echoes_path(monkeypatch, tmp_path):
+    def fake_download(url, d):
+        p = d / "a.m4a"
+        p.write_bytes(b"x")
+        return p
+
+    monkeypatch.setattr("vid2text.cli.downloader.download", fake_download)
+    monkeypatch.setattr("vid2text.cli.transcoder.transcode", lambda a, d: a)
+    monkeypatch.setattr("vid2text.cli.asr.transcribe", lambda w: "转写结果")
+
+    out_file = tmp_path / "transcript.txt"
+    result = CliRunner().invoke(main_entry, ["BV1wDEK6MEM2", "-o", str(out_file)])
+
+    assert result.exit_code == 0
+    assert out_file.read_text(encoding="utf-8") == "转写结果"
+    assert str(out_file.resolve()) in result.output
+    assert "转写结果" not in result.output
+
+
 def test_user_error_exits_one(monkeypatch):
     def boom(url, d):
         raise UserError("无效链接")
